@@ -2,6 +2,15 @@
 import { spawn } from "node:child_process";
 import { isAbsolute, join } from "node:path";
 
+/** @param {NodeJS.ProcessEnv} [overrides] */
+export function childEnvironment(overrides = {}) {
+  const env = { ...process.env, ...overrides };
+  for (const key of Object.keys(env)) {
+    if (env[key] === undefined || /^KUJO_(ABILITY_GATEWAY|LEASH|WATCHDOG)_TOKEN$/i.test(key)) delete env[key];
+  }
+  return env;
+}
+
 /** @param {import("node:child_process").ChildProcess} child @param {NodeJS.Signals} signal */
 export function terminateProcessTree(child, signal) {
   if (!child.pid) return;

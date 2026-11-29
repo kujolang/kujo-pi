@@ -14,8 +14,8 @@ Kujo Pi is a Pi extension. Installing it gives code in this repository the same 
 - Workspace paths are contained before being passed to Kujo commands.
 - Commands limit captured output during execution. The extension supervises its process groups on POSIX and uses the system process-tree utility for Windows cancellation.
 - Canonical Kujo commands isolate imports from the project working directory and inherited module directories. Managed integrations use the signed cohort's verified package roots. Each approved command rechecks the target, arguments, workspace and Git revision before execution.
-- Network attempts have bounded timeouts, reject redirects, and keep request paths on the configured origin.
-- Watchdog and Leash require explicit URL configuration. Service requests read credentials from the environment and withhold responses that echo them.
+- Network attempts have bounded timeouts, reject redirects, and keep request paths on the configured origin. Ability execution accepts the catalog route even when called directly.
+- Watchdog and Leash require explicit URL configuration. Service requests read credentials from the environment and withhold responses that echo them. The service tokens stay in Pi and are removed from local tool and installer environments.
 - Watchdog lifecycle telemetry requires `KUJO_WATCHDOG_TELEMETRY=metadata` in a trusted project. Replay accepts bounded, regular, user-owned metadata files and quarantines rejected entries locally. The recorded fields cover lifecycle identifiers, timing, counts and outcomes.
 - Dynamic correlation headers are restricted to the exact Pi provider ID configured by `KUJO_WATCHDOG_PROXY_PROVIDER`, preventing direct providers from receiving local trace metadata.
 - Optional receipts use a versioned schema, hash the workspace identity, and contain operation and artifact digests rather than raw command output or file contents.

@@ -14,7 +14,7 @@ import { findExecutable, inspectIntegrations, integrationById } from "./registry
 import { presentResult } from "./presentation.mjs";
 import { operationArguments, operationContract } from "./operations.mjs";
 import { PiTelemetryBridge } from "./telemetry.mjs";
-import { terminateProcessTree } from "./process.mjs";
+import { childEnvironment, terminateProcessTree } from "./process.mjs";
 
 function exec(runner: typeof runStreamingCommand, command: string, args: string[], cwd: string, signal?: AbortSignal, timeout = 120_000, onUpdate?: (result: any) => void, environment?: NodeJS.ProcessEnv) {
   const update = (result: any) => {
@@ -43,8 +43,7 @@ export function runStreamingCommand(command: string, args: string[], cwd: string
     let cancelled = false;
     let settled = false;
     let lastUpdate = 0;
-    const env = { ...process.env, ...environment };
-    for (const [name, value] of Object.entries(environment || {})) if (value === undefined) delete env[name];
+    const env = childEnvironment(environment);
     const child = spawn(command, args, { cwd, env, shell: false, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     const publish = () => {
       const now = Date.now();
@@ -170,6 +169,7 @@ const shortText = (description: string) => Type.String({ minLength: 1, maxLength
 const taskText = (description: string) => Type.String({ minLength: 1, maxLength: 8_192, description });
 const workspaceText = Type.String({ maxLength: 1_024, description: "Workspace subdirectory relative to Pi's current project" });
 const optionalWorkspacePath = (description: string) => Type.Optional(Type.String({ minLength: 1, maxLength: 1_024, description }));
+const abilityExecutionPath = /^\/v1\/abilities\/[a-z0-9-]+\/[a-z0-9-]+\/run$/;
 
 function configuredCommand(name: string, fallback: string) {
   return process.env[name] || fallback;
@@ -199,8 +199,14 @@ async function serviceBody(response: Response, headers: Record<string, string>) 
 
 async function abilityResponse(response: Response, headers: Record<string, string>) {
   const raw = await serviceBody(response, headers);
-  try { return { valid: true, body: JSON.parse(raw) }; }
+  let body: unknown;
+  try { body = JSON.parse(raw); }
   catch { return { valid: false, body: { ok: false, status: "invalid_response", message: "Ability gateway returned non-JSON" } }; }
+  const credential = headers.authorization?.slice("Bearer ".length);
+  if (credential && JSON.stringify(body).includes(JSON.stringify(credential).slice(1, -1))) {
+    throw Error("Service echoed its credential; response withheld");
+  }
+  return { valid: true, body };
 }
 
 function integrationTarget(registry: ReturnType<typeof inspectIntegrations> | null, id: string) {
@@ -629,7 +635,7 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
   pi.registerTool({
     name: "kujo_ability_call", label: "Kujo Ability execution", description: "Run one explicitly approved Ability through the configured application gateway.", ...promptHints("kujo_ability_call"),
     parameters: Type.Object({
-      executionPath: Type.String({ minLength: 1, maxLength: 512, pattern: "^/v1/abilities/[a-z0-9-]+/[a-z0-9-]+/run$" }),
+      executionPath: Type.String({ minLength: 1, maxLength: 512, pattern: abilityExecutionPath.source }),
       input: Type.Record(Type.String({ minLength: 1, maxLength: 256 }), Type.Unknown()),
       invocationId: Type.Optional(Type.String({ minLength: 1, maxLength: 240 })),
       idempotencyKey: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
@@ -642,7 +648,11 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
       if (!base) return toolResult({ ok: false, status: "not_configured", message: "Set KUJO_ABILITY_GATEWAY_URL to opt into Ability execution." });
       let descriptor: ReturnType<typeof createOperationDescriptor> | undefined;
       try {
-        const endpoint = sameOriginUrl(base, params.executionPath);
+        const { executionPath } = params;
+        if (typeof executionPath !== "string" || executionPath.length > 512 || executionPath !== executionPath.trim() || !abilityExecutionPath.test(executionPath)) {
+          return toolResult({ ok: false, status: "invalid_input", message: "Choose an Ability execution path from the configured gateway catalog." });
+        }
+        const endpoint = sameOriginUrl(base, executionPath);
         const invocationId = params.invocationId || `pi-${randomUUID()}`;
         const payload = { input: params.input, invocation_id: invocationId, ...(params.approvalId ? { approval_id: params.approvalId } : {}) };
         const encoded = boundedJson(payload);

@@ -292,6 +292,18 @@ assert.equal(echoed.details.ok, false);
 assert.doesNotMatch(JSON.stringify(echoed), /fixture-token/);
 assert.match(echoed.details.message, /credential; response withheld/);
 process.env.KUJO_ABILITY_GATEWAY_URL = "http://127.0.0.1:4318";
+const approvalsBeforeInvalidPath = appendedEntries.filter(({ type }) => type === "kujo-approval").length;
+globalThis.fetch = async () => assert.fail("an invalid Ability path must never be sent");
+const invalidPath = await byName("kujo_ability_call").execute("invalid-path", { executionPath: "/healthz", input: {}, confirm: true }, undefined, undefined, ctx);
+assert.equal(invalidPath.details.status, "invalid_input");
+assert.equal(appendedEntries.filter(({ type }) => type === "kujo-approval").length, approvalsBeforeInvalidPath);
+process.env.KUJO_ABILITY_GATEWAY_TOKEN = "fixture-token";
+globalThis.fetch = async () => new Response(String.raw`{"value":"\u0066ixture-token"}`);
+const unsafeDiscovery = await byName("kujo_ability_list").execute("credential-echo", {}, undefined, undefined, ctx);
+assert.equal(unsafeDiscovery.details.ok, false);
+assert.match(unsafeDiscovery.details.message, /credential; response withheld/);
+assert.doesNotMatch(JSON.stringify(unsafeDiscovery), /fixture-token/);
+delete process.env.KUJO_ABILITY_GATEWAY_TOKEN;
 for (const body of ["{not-json", '"' + "x".repeat(12000) + '"']) {
   globalThis.fetch = async () => new Response(body);
   const invalidDiscovery = await byName("kujo_ability_list").execute("invalid-discovery", {}, undefined, undefined, ctx);
@@ -333,6 +345,9 @@ const stdinResult: any = await runStreamingCommand(process.execPath, ["-e", "pro
 assert.ok(Number.isFinite(stdinResult.durationMs) && stdinResult.durationMs >= 0);
 assert.equal(stdinResult.status, "success", "noninteractive command stdin must reach EOF");
 assert.equal(stdinResult.output, "eof");
+const serviceCredentials = ["KUJO_WATCHDOG_TOKEN", "KUJO_ABILITY_GATEWAY_TOKEN", "KUJO_LEASH_TOKEN"];
+const isolatedChild: any = await runStreamingCommand(process.execPath, ["-e", `console.log(JSON.stringify(${JSON.stringify(serviceCredentials)}.map(key => key in process.env)))`], ctx.cwd, undefined, 5_000, () => {}, Object.fromEntries(serviceCredentials.map(key => [key, "fixture"])));
+assert.equal(isolatedChild.output, "[false,false,false]");
 const overflow: any = await runStreamingCommand(process.execPath, ["-e", "process.stdout.write('x'.repeat(12001))"], ctx.cwd, undefined, 5_000, () => {});
 assert.equal(overflow.output, "x".repeat(12000) + "\n\n[output truncated at 12000 characters]");
 const whitespaceOverflow: any = await runStreamingCommand(process.execPath, ["-e", "process.stdout.write('x'.repeat(12000)+' '+ 'y'.repeat(100))"], ctx.cwd, undefined, 5_000, () => {});

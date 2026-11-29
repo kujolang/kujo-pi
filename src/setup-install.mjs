@@ -5,7 +5,7 @@ import { mkdirSync, openSync, closeSync, rmSync, writeFileSync, renameSync } fro
 import { join, delimiter } from "node:path";
 import { canonicalJson, sha256 } from "./contracts.mjs";
 import { managedRuntime, validateSetupHome } from "./setup.mjs";
-import { terminateProcessTree } from "./process.mjs";
+import { childEnvironment, terminateProcessTree } from "./process.mjs";
 
 /** @param {string} url @param {string} expected @param {AbortSignal} [signal] */
 export async function downloadInstaller(url, expected, signal) {
@@ -33,7 +33,7 @@ export async function downloadInstaller(url, expected, signal) {
 function run(command, args, env, cwd, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new Error("Setup cancelled")); return; }
-    const child = spawn(command, args, { cwd, env, shell: false, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
+    const child = spawn(command, args, { cwd, env: childEnvironment(env), shell: false, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" });
     let tail = "";
     const output = (/** @type {Buffer} */ chunk) => { tail = (tail + chunk.toString()).slice(-4000); };
     child.stdout.on("data", output); child.stderr.on("data", output);

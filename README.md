@@ -141,7 +141,7 @@ The package uses installed Kujo tools when available. Set entrypoint variables w
 | `KUJO_WATCHDOG_URL` | Optional local Watchdog base URL |
 | `KUJO_ABILITY_GATEWAY_URL` | Optional local or HTTPS application Ability gateway |
 | `KUJO_ABILITY_GATEWAY_TOKEN` / `KUJO_ABILITY_GATEWAY_AUDIENCE` | Least-privilege bearer token and optional audience header |
-| `KUJO_WATCHDOG_TOKEN` / `KUJO_WATCHDOG_AUDIENCE` | Optional Watchdog bearer token and audience header |
+| `KUJO_WATCHDOG_TOKEN` / `KUJO_WATCHDOG_AUDIENCE` | Optional Watchdog bearer token and audience header. Pi keeps the token out of local child processes. |
 | `KUJO_WATCHDOG_TELEMETRY` | Set to `metadata` to enable the trusted-project lifecycle bridge |
 | `KUJO_WATCHDOG_PROXY_PROVIDER` | Pi provider ID eligible for Watchdog correlation headers; default `kujo-watchdog` |
 | `KUJO_PI_TELEMETRY_SPOOL_DIR` | Optional durable telemetry spool root |

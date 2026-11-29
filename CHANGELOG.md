@@ -11,6 +11,8 @@ This project follows [Semantic Versioning](https://semver.org/). Release dates u
 
 ### Fixed
 
+- Keep Pi service credentials out of child processes and enforce the Ability execution route at dispatch.
+
 - Require approval for Scout reports and RunLedger writes. Recheck approved local command plans before execution.
 - Bound process output, isolate canonical imports, and preserve setup cancellation and receipt cleanup.
 - Validate telemetry spool entries before replay and withhold responses that echo service credentials.
