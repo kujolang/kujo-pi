@@ -11,6 +11,8 @@ This project follows [Semantic Versioning](https://semver.org/). Release dates u
 
 ### Fixed
 
+- Withhold oversized authenticated service responses in full and check JSON-normalized credential echoes across service adapters.
+
 - Keep Pi service credentials out of child processes and enforce the Ability execution route at dispatch.
 
 - Require approval for Scout reports and RunLedger writes. Recheck approved local command plans before execution.

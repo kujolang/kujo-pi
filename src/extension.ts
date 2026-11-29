@@ -189,24 +189,24 @@ function serviceHeaders(prefix: string) {
 }
 
 async function serviceBody(response: Response, headers: Record<string, string>) {
-  const raw = await boundedResponse(response);
   const credential = headers.authorization?.slice("Bearer ".length);
-  if (credential && [credential, JSON.stringify(credential).slice(1, -1)].some(value => raw.includes(value))) {
-    throw Error("Service echoed its credential; response withheld");
+  const raw = await boundedResponse(response, 12_000, Boolean(credential));
+  if (credential) {
+    const escaped = JSON.stringify(credential).slice(1, -1);
+    let decoded: unknown;
+    try { decoded = JSON.parse(raw); } catch { /* Inspect plain text below. */ }
+    const normalized = decoded === undefined ? undefined : JSON.stringify(decoded);
+    if (raw.includes(credential) || raw.includes(escaped) || normalized?.includes(escaped)) {
+      throw Error("Service echoed its credential; response withheld");
+    }
   }
   return raw;
 }
 
 async function abilityResponse(response: Response, headers: Record<string, string>) {
   const raw = await serviceBody(response, headers);
-  let body: unknown;
-  try { body = JSON.parse(raw); }
+  try { return { valid: true, body: JSON.parse(raw) }; }
   catch { return { valid: false, body: { ok: false, status: "invalid_response", message: "Ability gateway returned non-JSON" } }; }
-  const credential = headers.authorization?.slice("Bearer ".length);
-  if (credential && JSON.stringify(body).includes(JSON.stringify(credential).slice(1, -1))) {
-    throw Error("Service echoed its credential; response withheld");
-  }
-  return { valid: true, body };
 }
 
 function integrationTarget(registry: ReturnType<typeof inspectIntegrations> | null, id: string) {

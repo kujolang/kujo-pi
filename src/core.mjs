@@ -126,10 +126,17 @@ export function sameOriginUrl(base, path = "/health") {
   return endpoint;
 }
 
-/** @param {Response} response @param {number} [maxChars] */
-export async function boundedResponse(response, maxChars = 12_000) {
+/** @param {Response} response @param {number} [maxChars] @param {boolean} [requireComplete] */
+export async function boundedResponse(response, maxChars = 12_000, requireComplete = false) {
   if (!Number.isSafeInteger(maxChars) || maxChars < 1) throw new Error("maxChars must be a positive integer");
-  if (!response.body?.getReader) return truncateOutput(await response.text(), maxChars);
+  const present = (/** @type {string} */ output, truncated = false) => {
+    if (truncated || output.length > maxChars) {
+      if (requireComplete) throw new Error("Authenticated service response exceeded the safe inspection limit");
+      return `${output.slice(0, maxChars)}\n\n[output truncated at ${maxChars} characters]`;
+    }
+    return output;
+  };
+  if (!response.body?.getReader) return present(await response.text());
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let output = "";
@@ -145,13 +152,14 @@ export async function boundedResponse(response, maxChars = 12_000) {
       if (output.length > maxChars || bytes.length > readLimit) {
         truncated = true;
         await reader.cancel();
+        break;
       }
     }
     output += decoder.decode();
   } finally {
     reader.releaseLock();
   }
-  return truncated || output.length > maxChars ? `${output.slice(0, maxChars)}\n\n[output truncated at ${maxChars} characters]` : output;
+  return present(output, truncated);
 }
 
 /** @param {AbortSignal|undefined} signal @param {number} [timeoutMs] */

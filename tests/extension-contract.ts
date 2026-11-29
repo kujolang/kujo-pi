@@ -291,6 +291,11 @@ const echoed = await byName("kujo_watchdog").execute("credential-echo", {}, unde
 assert.equal(echoed.details.ok, false);
 assert.doesNotMatch(JSON.stringify(echoed), /fixture-token/);
 assert.match(echoed.details.message, /credential; response withheld/);
+globalThis.fetch = async () => new Response("fixture-body-".repeat(1000));
+const oversizedAuthenticated = await byName("kujo_watchdog").execute("bounded-health", {}, undefined, undefined, ctx);
+assert.equal(oversizedAuthenticated.details.ok, false);
+assert.match(oversizedAuthenticated.details.message, /safe inspection limit/);
+assert.doesNotMatch(JSON.stringify(oversizedAuthenticated), /fixture-body/);
 process.env.KUJO_ABILITY_GATEWAY_URL = "http://127.0.0.1:4318";
 const approvalsBeforeInvalidPath = appendedEntries.filter(({ type }) => type === "kujo-approval").length;
 globalThis.fetch = async () => assert.fail("an invalid Ability path must never be sent");

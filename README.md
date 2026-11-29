@@ -179,7 +179,7 @@ The packaged [signed registry](docs/integration-registry.md) lets Doctor discove
 - Command output is bounded before it is returned to the model; streamed UTF-8 is decoded across chunks and truncation is explicitly marked. Commands are noninteractive (stdin is closed).
 - Configured service tokens are read from environment variables and are not added to tool results by Kujo Pi. External commands and services control their returned content.
 - Receipts are disabled by default; when enabled, they record only operation, workspace, status, exit code, duration, and timestamp.
-- Network integrations are disabled unless their URL is explicitly configured; Leash also requires a token, while Watchdog credentials are optional.
+- Network integrations are disabled unless their URL is explicitly configured; Leash also requires a token, while Watchdog credentials are optional. Pi withholds authenticated responses that exceed its inspection limit.
 - Lifecycle telemetry additionally requires `KUJO_WATCHDOG_TELEMETRY=metadata` and a trusted project. Its local spool contains only allowlisted metadata, uses restrictive file modes, and never stores service credentials.
 - Watchdog correlation headers are added only when the active Pi provider exactly matches `KUJO_WATCHDOG_PROXY_PROVIDER`; direct providers never receive them.
 - Configured HTTP integrations are restricted to the configured origin; user-supplied paths cannot redirect requests to another host.
