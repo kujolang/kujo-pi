@@ -3,8 +3,8 @@ import { lstatSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 export { OPTIONAL_TOOLS } from "./capabilities.mjs";
 
-/** @param {string} workspace @param {string} [candidate] */
-export function workspacePath(workspace, candidate = ".") {
+/** @param {string} workspace @param {string} [candidate] @param {boolean} [canonical] */
+export function workspacePath(workspace, candidate = ".", canonical = false) {
   const root = resolve(workspace);
   const target = resolve(root, candidate);
   const lexicalRel = relative(root, target);
@@ -12,11 +12,12 @@ export function workspacePath(workspace, candidate = ".") {
     throw new Error(`Path must stay inside the Pi workspace: ${candidate}`);
   }
   const existing = existingAncestor(target);
-  const rel = relative(realpathSync(root), realpathSync(existing));
+  const realExisting = realpathSync(existing);
+  const rel = relative(realpathSync(root), realExisting);
   if ((rel === ".." || rel.startsWith(`..${sep}`)) || isAbsolute(rel)) {
     throw new Error(`Path must stay inside the Pi workspace: ${candidate}`);
   }
-  return target;
+  return canonical ? resolve(realExisting, relative(existing, target)) : target;
 }
 
 /** @param {string|undefined} value @param {string} variable */

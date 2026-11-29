@@ -35,18 +35,18 @@ export function operationArguments(operation, params, cwd) {
       return { binary: args, entrypoint: ["--", ...args] };
     }
     case "scout": {
-      const args = [workspacePath(cwd, params.path || "."), ...(params.quick ? ["--quick"] : [])];
+      const args = [workspacePath(cwd, params.path || ".", true), ...(params.quick ? ["--quick"] : [])];
       return { binary: args, entrypoint: ["--", ...args] };
     }
     case "scent": {
-      const args = ["pack", "--include", workspacePath(cwd, params.path || "."), "--task", params.task, "--dry-run", "--json"];
+      const args = ["pack", "--include", workspacePath(cwd, params.path || ".", true), "--task", params.task, "--dry-run", "--json"];
       return { binary: args, entrypoint: ["--", ...args] };
     }
     case "review": return { binary: ["handoff"], entrypoint: ["--", "handoff"] };
     case "changebucket": return { binary: ["--json"], entrypoint: ["--", "--json"] };
     case "shipcheck": return { binary: ["gate", "--format", "json"], entrypoint: ["--", "gate", "--format", "json"] };
     case "mcp": {
-      const args = ["make", workspacePath(cwd, params.path || "."), "--artifacts", workspacePath(cwd, params.artifacts || ".kujo/pi/mcp")];
+      const args = ["make", workspacePath(cwd, params.path || ".", true), "--artifacts", workspacePath(cwd, params.artifacts || ".kujo/pi/mcp", true)];
       return { binary: args, entrypoint: ["--interpreter", ...args] };
     }
     case "rag": {
@@ -55,7 +55,8 @@ export function operationArguments(operation, params, cwd) {
     }
     case "agents": return { binary: [], entrypoint: ["--interpreter"] };
     case "dispatch": {
-      const args = ["demo", params.task, "--workflow", params.workflow || "research-report", "--output-root", relative(cwd, workspacePath(cwd, params.output || ".kujo/pi/dispatch")) || ".", "--non-interactive", "--yes"];
+      const output = workspacePath(cwd, params.output || ".kujo/pi/dispatch", true);
+      const args = ["demo", params.task, "--workflow", params.workflow || "research-report", "--output-root", relative(workspacePath(cwd, ".", true), output) || ".", "--non-interactive", "--yes"];
       return { binary: args, entrypoint: args };
     }
     default: throw new Error(`Unsupported Kujo operation: ${operation}`);

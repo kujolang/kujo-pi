@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPERATION_CONTRACTS, operationArguments } from "../src/operations.mjs";
@@ -12,8 +12,9 @@ for (const contract of Object.values(OPERATION_CONTRACTS)) {
 }
 
 const cwd = mkdtempSync(join(tmpdir(), "kujo-pi-operations-"));
+const canonicalCwd = realpathSync(cwd);
 assert.deepEqual(operationArguments("review", {}, cwd), { binary: ["handoff"], entrypoint: ["--", "handoff"] });
-assert.deepEqual(operationArguments("scout", { quick: true }, cwd).binary, [cwd, "--quick"]);
+assert.deepEqual(operationArguments("scout", { quick: true }, cwd).binary, [canonicalCwd, "--quick"]);
 assert.deepEqual(operationArguments("dispatch", { task: "audit", confirm: true }, cwd).entrypoint.slice(-1), ["--yes"]);
 assert.deepEqual(operationArguments("dispatch", { task: "audit" }, cwd).entrypoint.slice(-1), ["--yes"], "the final approval-bound command must include its non-interactive confirmation flag");
 assert.throws(() => operationArguments("unknown", {}, cwd), /Unsupported Kujo operation/);
@@ -28,7 +29,7 @@ console.log("integration operation contract validation passed");
 for (const [operation, params, expected] of [
   ["dispatch", { task: "review with spaces", workflow: "routed-review", output: "my reports" }, ["demo", "review with spaces", "--workflow", "routed-review", "--output-root", "my reports", "--non-interactive", "--yes"]],
   ["rag", { question: "Where are the tests?", namespace: "docs" }, ["query", "--question", "Where are the tests?", "--namespace", "docs"]],
-  ["mcp", { path: ".", artifacts: "my reports" }, ["make", cwd, "--artifacts", join(cwd, "my reports")]],
+  ["mcp", { path: ".", artifacts: "my reports" }, ["make", canonicalCwd, "--artifacts", join(canonicalCwd, "my reports")]],
 ]) {
   const args = operationArguments(operation, params, cwd);
   assert.deepEqual(args.binary, expected, `${operation} binary must receive the requested operation and arguments`);

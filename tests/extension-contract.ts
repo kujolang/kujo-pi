@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -193,6 +193,27 @@ const stale = await byName("kujo_shipcheck").execute("stale-approval", {}, undef
 });
 assert.equal(stale.details.status, "approval_required");
 assert.equal(execCalls.filter(({ command }) => command === "fixture-shipcheck").length, priorShipRuns);
+let trustedDuringApproval = true;
+const lostTrust = await byName("kujo_shipcheck").execute("changed-trust", {}, undefined, undefined, {
+  ...approvedCtx,
+  isProjectTrusted: () => trustedDuringApproval,
+  ui: { confirm: async () => { trustedDuringApproval = false; return true; } },
+});
+assert.equal(lostTrust.details.status, "project_untrusted");
+assert.equal(execCalls.filter(({ command }) => command === "fixture-shipcheck").length, priorShipRuns);
+if (process.platform !== "win32") {
+  const first = join(ctx.cwd, "first-workspace");
+  const second = join(ctx.cwd, "second-workspace");
+  const alias = join(ctx.cwd, "selected-workspace");
+  mkdirSync(first);
+  mkdirSync(second);
+  symlinkSync(first, alias, "dir");
+  const moved = await byName("kujo_shipcheck").execute("changed-workspace", { workspace: "selected-workspace" }, undefined, undefined, {
+    ...approvedCtx, ui: { confirm: async () => { unlinkSync(alias); symlinkSync(second, alias, "dir"); return true; } },
+  });
+  assert.equal(moved.details.status, "approval_required");
+  assert.equal(execCalls.filter(({ command }) => command === "fixture-shipcheck").length, priorShipRuns);
+}
 fixtureHead = undefined;
 const fixtures: Array<[string, Record<string, unknown>]> = [
   ["kujo_scout", {}],

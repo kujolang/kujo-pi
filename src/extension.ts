@@ -266,8 +266,8 @@ export function commandFor(operation: string, params: any, cwd: string, registry
 }
 
 function outputRootFor(operation: string, params: any, cwd: string) {
-  if (operation === "dispatch") return workspacePath(cwd, params.output || ".kujo/pi/dispatch");
-  if (operation === "mcp") return workspacePath(cwd, params.artifacts || ".kujo/pi/mcp");
+  if (operation === "dispatch") return workspacePath(cwd, params.output || ".kujo/pi/dispatch", true);
+  if (operation === "mcp") return workspacePath(cwd, params.artifacts || ".kujo/pi/mcp", true);
   return null;
 }
 
@@ -376,6 +376,7 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
             if (!plan.steps.length) throw new Error(plan.note);
             const approved = await ctx.ui.confirm("Install Kujo tools?", JSON.stringify(plan, null, 2));
             if (!approved) { ctx.ui.notify("Setup cancelled; no changes made.", "info"); return; }
+            if (ctx.isProjectTrusted?.() !== true) throw new Error("Project trust changed during setup approval");
             // Recompute after the approval UI in case the registry or environment changed.
             const current = createSetupPlan(refreshRegistry(), pack);
             await applySetupPlan(current, plan.digest, message => ctx.ui.notify(message, "info"));
@@ -463,7 +464,8 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
           const trustError = trustFailure(ctx);
           if (trustError) return trustError;
           if (signal?.aborted) return toolResult({ ok: false, status: "cancelled" });
-          const cwd = workspacePath(ctx.cwd, params.workspace || ".");
+          const selected = () => workspacePath(ctx.cwd, params.workspace || ".", requiresApproval);
+          const cwd = selected();
           const inputs = { ...params, confirm: params.confirm === true };
           const integration = operationContract(operation)?.integration;
           const prepare = () => {
@@ -486,12 +488,14 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
           if (requiresApproval && !approved) {
             return toolResult({ ok: false, status: "approval_required", message: "No approval was granted." }, descriptor.operationId);
           }
-          if (approved && (trustFailure(ctx) || workspacePath(ctx.cwd, params.workspace || ".") !== cwd ||
-              await workspaceRevision(runner, cwd, signal) !== descriptor.revision ||
+          if (approved && (await workspaceRevision(runner, cwd, signal) !== descriptor.revision ||
+              selected() !== cwd ||
               outputRootFor(operation, inputs, cwd) !== descriptor.outputRoot ||
               JSON.stringify(prepare()) !== JSON.stringify(prepared))) {
             return toolResult({ ok: false, status: "approval_required", message: "Execution changed after approval. Review a fresh request." }, descriptor.operationId);
           }
+          const trustChanged = trustFailure(ctx);
+          if (trustChanged) return trustChanged;
           const result = await exec(runner, command, args, cwd, signal, 120_000, onUpdate, environment);
           recordReceipt(pi, operation, cwd, result, descriptor);
           return toolResult(result, descriptor.operationId);
