@@ -15,6 +15,7 @@ import { presentResult } from "./presentation.mjs";
 import { operationArguments, operationContract } from "./operations.mjs";
 import { PiTelemetryBridge } from "./telemetry.mjs";
 import { childEnvironment, terminateProcessTree } from "./process.mjs";
+import { fetchService } from "./service-http.mjs";
 
 function exec(runner: typeof runStreamingCommand, command: string, args: string[], cwd: string, signal?: AbortSignal, timeout = 120_000, onUpdate?: (result: any) => void, environment?: NodeJS.ProcessEnv) {
   const update = (result: any) => {
@@ -283,7 +284,7 @@ export default function kujoPi(pi: ExtensionAPI) {
   registerKujoPi(pi, runStreamingCommand);
 }
 
-export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingCommand) {
+export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingCommand, serviceFetch = fetchService) {
   const telemetry = new PiTelemetryBridge();
   let registry: ReturnType<typeof inspectIntegrations> | null = null;
   let registryError: string | null = null;
@@ -625,7 +626,7 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
       try {
         const endpoint = sameOriginUrl(base, "/v1/ai/mcp/tools");
         const headers = serviceHeaders("KUJO_ABILITY_GATEWAY");
-        const response = await fetchWithRetry((requestSignal) => fetch(endpoint, { signal: requestSignal, redirect: "error", headers }), signal);
+        const response = await fetchWithRetry((requestSignal) => serviceFetch(endpoint, { signal: requestSignal, redirect: "error", headers }), signal);
         const { valid, body } = await abilityResponse(response, headers);
         return toolResult({ ok: response.ok && valid, status: !response.ok ? "remote_rejected" : valid ? "success" : "invalid_response", code: response.status, body });
       } catch (error) { return toolResult(errorResult(error)); }
@@ -663,7 +664,7 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
         const trustChanged = trustFailure(ctx);
         if (trustChanged) return trustChanged;
         if (signal?.aborted) return toolResult({ ok: false, status: "cancelled" }, descriptor.operationId);
-        const response = await fetch(endpoint, { method: "POST", signal: requestSignal(signal), redirect: "error", headers, body: encoded });
+        const response = await serviceFetch(endpoint, { method: "POST", signal: requestSignal(signal), redirect: "error", headers, body: encoded });
         const { valid, body } = await abilityResponse(response, headers);
         const result = { ok: response.ok && valid, status: !response.ok ? "remote_rejected" : valid ? "success" : "invalid_response", code: response.status, body };
         recordReceipt(pi, "ability", ctx.cwd, result, descriptor);
@@ -686,7 +687,7 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
         const endpoint = sameOriginUrl(base, params.path || "/healthz");
         descriptor = createOperationDescriptor({ operation: "watchdog", command: endpoint.href, args: [], workspace: ctx.cwd, payload: { path: params.path || "/healthz" } });
         const headers = serviceHeaders("KUJO_WATCHDOG");
-        const response = await fetchWithRetry((requestSignal) => fetch(endpoint, { signal: requestSignal, redirect: "error", headers }), signal);
+        const response = await fetchWithRetry((requestSignal) => serviceFetch(endpoint, { signal: requestSignal, redirect: "error", headers }), signal);
         const result = { ok: response.ok, status: response.status >= 500 ? "remote_failure" : response.ok ? "success" : "remote_rejected", code: response.status, body: await serviceBody(response, headers) };
         recordReceipt(pi, "watchdog", ctx.cwd, result, descriptor);
         return toolResult(result, descriptor.operationId);
@@ -719,7 +720,7 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
         const trustChanged = trustFailure(ctx);
         if (trustChanged) return trustChanged;
         if (signal?.aborted) return toolResult({ ok: false, status: "cancelled" }, descriptor.operationId);
-        const response = await fetch(endpoint, { method: "POST", signal: requestSignal(signal), redirect: "error", headers, body });
+        const response = await serviceFetch(endpoint, { method: "POST", signal: requestSignal(signal), redirect: "error", headers, body });
         const result = { ok: response.ok, status: response.status >= 500 ? "remote_failure" : response.ok ? "success" : "remote_rejected", code: response.status, body: await serviceBody(response, headers) };
         recordReceipt(pi, "leash", ctx.cwd, result, descriptor);
         return toolResult(result, descriptor.operationId);

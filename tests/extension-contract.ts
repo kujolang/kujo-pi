@@ -39,7 +39,7 @@ registerKujoPi(pi, async (command, args, cwd, signal, timeout, onUpdate, environ
   if (signal?.aborted) return commandResult({ stdout: "", stderr: "", code: null, killed: true, cancelled: true }, command);
   try { return commandResult(await pi.exec(command, args, environment), command); }
   catch (error) { return { label: command, ...errorResult(error) }; }
-});
+}, (url, options) => globalThis.fetch(url, options));
 
 for (const name of ["kujo_tools", "kujo_doctor", "kujo_status", "kujo_scout", "kujo_dispatch_run", "kujo_runledger", "kujo_watchdog", "kujo_leash_approval"]) {
   assert.ok(tools.some((tool) => tool.name === name), `missing registered tool: ${name}`);

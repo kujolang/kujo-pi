@@ -1,4 +1,5 @@
 // @ts-check
+import { fetchService } from "./service-http.mjs";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -164,7 +165,7 @@ class TelemetrySpool {
   /** @param {ReturnType<typeof telemetryConfig>} config @param {{fetchImpl?: typeof fetch, now?: () => number, uuid?: () => string}} options */
   constructor(config, options = {}) {
     this.config = config;
-    this.fetchImpl = options.fetchImpl || fetch;
+    this.fetchImpl = options.fetchImpl || fetchService;
     this.now = options.now || Date.now;
     this.uuid = options.uuid || randomUUID;
     this.directory = join(config.spoolRoot, hashText(config.baseUrl));
