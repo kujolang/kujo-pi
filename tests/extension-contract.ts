@@ -194,12 +194,22 @@ const stale = await byName("kujo_shipcheck").execute("stale-approval", {}, undef
 assert.equal(stale.details.status, "approval_required");
 assert.equal(execCalls.filter(({ command }) => command === "fixture-shipcheck").length, priorShipRuns);
 let trustedDuringApproval = true;
+const gitCalls = () => execCalls.filter(({ command }) => command === "git").length;
+const gitCallsBeforeApproval = gitCalls();
 const lostTrust = await byName("kujo_shipcheck").execute("changed-trust", {}, undefined, undefined, {
   ...approvedCtx,
   isProjectTrusted: () => trustedDuringApproval,
   ui: { confirm: async () => { trustedDuringApproval = false; return true; } },
 });
 assert.equal(lostTrust.details.status, "project_untrusted");
+assert.equal(gitCalls(), gitCallsBeforeApproval + 1, "revoked trust must prevent the second Git probe");
+assert.equal(execCalls.filter(({ command }) => command === "fixture-shipcheck").length, priorShipRuns);
+const gitCallsBeforeRevalidation = gitCalls();
+const lostTrustDuringRevalidation = await byName("kujo_shipcheck").execute("changed-trust-during-revalidation", {}, undefined, undefined, {
+  ...approvedCtx,
+  isProjectTrusted: () => gitCalls() < gitCallsBeforeRevalidation + 2,
+});
+assert.equal(lostTrustDuringRevalidation.details.status, "project_untrusted");
 assert.equal(execCalls.filter(({ command }) => command === "fixture-shipcheck").length, priorShipRuns);
 if (process.platform !== "win32") {
   const first = join(ctx.cwd, "first-workspace");

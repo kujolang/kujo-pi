@@ -488,6 +488,8 @@ export function registerKujoPi(pi: ExtensionAPI, runner: typeof runStreamingComm
           if (requiresApproval && !approved) {
             return toolResult({ ok: false, status: "approval_required", message: "No approval was granted." }, descriptor.operationId);
           }
+          const trustAfterApproval = trustFailure(ctx);
+          if (trustAfterApproval) return trustAfterApproval;
           if (approved && (await workspaceRevision(runner, cwd, signal) !== descriptor.revision ||
               selected() !== cwd ||
               outputRootFor(operation, inputs, cwd) !== descriptor.outputRoot ||
