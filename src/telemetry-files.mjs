@@ -56,12 +56,18 @@ const metadataNames = new Set("pi_agent_run pi.turn pi.agent_run pi.telemetry_sp
 const numericAttributes = new Set("sequence attempt attempts turn_index input_tokens output_tokens cached_input_tokens cache_write_input_tokens".split(" "));
 const booleanAttributes = new Set(["will_retry", "success", "excluded_from_context"]);
 const textAttributes = new Set("project_hash telemetry_mode provider model stop_reason tool_name tool_kind command_class source status storage durability".split(" "));
-const recordFields = "record_id record_type trace_id span_id parent_span_id observed_at started_at ended_at kind name status source references attributes usage costs error content privacy";
+const recordFields = "record_id record_type trace_id span_id parent_span_id observed_at started_at ended_at kind name status source references attributes usage costs error content privacy".split(" ");
 const usageNumbers = "input_tokens output_tokens total_tokens cached_input_tokens cache_write_input_tokens".split(" ");
 
-/** @param {any} value @param {string} fields */
-function exactFields(value, fields) {
-  const expected = fields.split(" ");
+const batchFields = "schema_version batch_id sent_at producer records".split(" ");
+const producerFields = "name version adapter_id adapter_version original_schema".split(" ");
+const sourceFields = "producer adapter_id adapter_version original_schema".split(" ");
+const referenceFields = "type id namespace relation".split(" ");
+const privacyFields = "content_mode policy_version transformations".split(" ");
+const usageFields = [...usageNumbers, "reasoning_tokens", "usage_source", "total_semantics", "provider_usage"];
+
+/** @param {any} value @param {string[]} expected */
+function exactFields(value, expected) {
   return value && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === expected.length && expected.every(key => Object.hasOwn(value, key));
 }
@@ -92,28 +98,28 @@ function metadataRecord(record) {
     [null, "internal", "workflow", "execution", "tool", "persistence"].includes(record.kind) &&
     (metadataNames.has(record.name) || (typeof record.name === "string" && /^tool\.[a-z0-9][a-z0-9_.-]{0,255}$/i.test(record.name))) &&
     ["ok", "error", "cancelled", "timeout", "denied", "unset"].includes(record.status) &&
-    exactFields(record.source, "producer adapter_id adapter_version original_schema") && record.source.producer === "kujo-pi" && adapterIdentity(record.source) &&
+    exactFields(record.source, sourceFields) && record.source.producer === "kujo-pi" && adapterIdentity(record.source) &&
     Array.isArray(record.references) && record.references.length === 2 &&
-    Array.from(record.references).every((/** @type {any} */ ref, index) => exactFields(ref, "type id namespace relation") && metadataId(ref.id) && ref.namespace === "kujo-pi" &&
+    Array.from(record.references).every((/** @type {any} */ ref, index) => exactFields(ref, referenceFields) && metadataId(ref.id) && ref.namespace === "kujo-pi" &&
       (index === 0 ? ref.type === "session" && ref.relation === "groups" : ref.type === "run" && ref.relation === "originates")) &&
     record.attributes && typeof record.attributes === "object" && !Array.isArray(record.attributes) &&
     Object.entries(record.attributes).every(([key, value]) => numericAttributes.has(key) ? count(value) :
       booleanAttributes.has(key) ? typeof value === "boolean" : textAttributes.has(key) && metadataId(value)) &&
-    (record.usage === null || (exactFields(record.usage, usageNumbers.join(" ") + " reasoning_tokens usage_source total_semantics provider_usage") &&
+    (record.usage === null || (exactFields(record.usage, usageFields) &&
       usageNumbers.every(key => count(record.usage[key])) && record.usage.reasoning_tokens === null && record.usage.provider_usage === null &&
       record.usage.usage_source === "pi" && record.usage.total_semantics === "input_plus_output")) &&
     record.error === null && [record.costs, record.content].every(value => Array.isArray(value) && value.length === 0) &&
-    exactFields(record.privacy, "content_mode policy_version transformations") && record.privacy.content_mode === "off" &&
+    exactFields(record.privacy, privacyFields) && record.privacy.content_mode === "off" &&
     record.privacy.policy_version === "watchdog.privacy.v1" && Array.isArray(record.privacy.transformations) && record.privacy.transformations.length === 0;
 }
 
 /** Keep replay on the same metadata-only wire contract as live batches.
  * @param {any} batch @param {string} schema */
 export function isMetadataBatch(batch, schema) {
-  return exactFields(batch, "schema_version batch_id sent_at producer records") && batch.schema_version === schema &&
+  return exactFields(batch, batchFields) && batch.schema_version === schema &&
     typeof batch.batch_id === "string" && /^pi:[a-z0-9-]{1,128}:\d+:[a-z0-9-]{1,128}$/i.test(batch.batch_id) &&
     typeof batch.sent_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(batch.sent_at) &&
-    exactFields(batch.producer, "name version adapter_id adapter_version original_schema") && batch.producer.name === "kujo-pi" &&
+    exactFields(batch.producer, producerFields) && batch.producer.name === "kujo-pi" &&
     typeof batch.producer.version === "string" && /^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/i.test(batch.producer.version) && adapterIdentity(batch.producer) &&
     Array.isArray(batch.records) && batch.records.length > 0 && batch.records.length <= 64 && batch.records.every(metadataRecord);
 }
