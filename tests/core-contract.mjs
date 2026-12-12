@@ -81,6 +81,10 @@ for (const value of ["", "abc", "é😀", "abcd"]) {
   }));
   assert.equal(await boundedResponse(split, 3), expected);
 }
+const clippedEmoji = "a\n\n[output truncated at 2 characters]";
+assert.equal(truncateOutput("a😀b", 2), clippedEmoji);
+assert.equal(await boundedResponse(new Response("a😀b"), 2), clippedEmoji);
+assert.equal(await boundedResponse(new Response("a😀b"), 3), "a😀\n\n[output truncated at 3 characters]");
 let abortedRequests = 0;
 await assert.rejects(fetchWithRetry(async () => { abortedRequests++; return { status: 200 }; }, controller.signal));
 assert.equal(abortedRequests, 0, "already-cancelled reads must not invoke request callbacks");

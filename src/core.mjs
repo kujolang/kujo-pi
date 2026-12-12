@@ -45,7 +45,16 @@ function existingAncestor(target) {
 export function truncateOutput(value, maxChars = 12_000) {
   if (!Number.isSafeInteger(maxChars) || maxChars < 1) throw new Error("maxChars must be a positive integer");
   if (value.length <= maxChars) return value;
-  return `${value.slice(0, maxChars)}\n\n[output truncated at ${maxChars} characters]`;
+  return truncatedOutput(value, maxChars);
+}
+
+/** @param {string} value @param {number} maxChars */
+function truncatedOutput(value, maxChars) {
+  const before = value.charCodeAt(maxChars - 1);
+  const after = value.charCodeAt(maxChars);
+  const splitPair = before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
+  const end = splitPair ? maxChars - 1 : maxChars;
+  return `${value.slice(0, end)}\n\n[output truncated at ${maxChars} characters]`;
 }
 
 /** @param {{stdout: string, stderr: string, code: number|null, killed: boolean, timedOut?: boolean, cancelled?: boolean}} result @param {string} label */
@@ -129,7 +138,7 @@ export async function boundedResponse(response, maxChars = 12_000, requireComple
   const present = (/** @type {string} */ output, truncated = false) => {
     if (truncated || output.length > maxChars) {
       if (requireComplete) throw new Error("Authenticated service response exceeded the safe inspection limit");
-      return `${output.slice(0, maxChars)}\n\n[output truncated at ${maxChars} characters]`;
+      return truncatedOutput(output, maxChars);
     }
     return output;
   };
