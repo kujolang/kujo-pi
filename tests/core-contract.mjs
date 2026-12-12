@@ -14,6 +14,7 @@ mkdirSync(join(root, "..cache"));
 assert.equal(workspacePath(root, "..cache/file"), join(root, "..cache/file"));
 symlinkSync(join(root, "..cache"), join(root, "dot-link"), "dir");
 assert.equal(workspacePath(root, "dot-link/file"), join(root, "dot-link/file"));
+assert.equal(workspacePath(root, "dot-link/file", true), join(realpathSync(root), "..cache", "file"));
 symlinkSync(join(tmpdir(), "missing-kujo-pi-target"), join(root, "dangling"), "dir");
 assert.throws(() => workspacePath(root, "dangling/file"), /ENOENT/);
 symlinkSync(tmpdir(), join(root, "escape"));

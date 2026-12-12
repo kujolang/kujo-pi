@@ -13,7 +13,8 @@ export function workspacePath(workspace, candidate = ".", canonical = false) {
   }
   const existing = existingAncestor(target);
   const realExisting = realpathSync(existing);
-  const rel = relative(realpathSync(root), realExisting);
+  const realRoot = existing === root ? realExisting : realpathSync(root);
+  const rel = relative(realRoot, realExisting);
   if ((rel === ".." || rel.startsWith(`..${sep}`)) || isAbsolute(rel)) {
     throw new Error(`Path must stay inside the Pi workspace: ${candidate}`);
   }
@@ -33,12 +34,7 @@ export function configuredEntrypoint(value, variable) {
 function existingAncestor(target) {
   let current = target;
   while (true) {
-    try {
-      lstatSync(current);
-      return current;
-    } catch (error) {
-      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
-    }
+    if (lstatSync(current, { throwIfNoEntry: false })) return current;
     const parent = dirname(current);
     if (parent === current) throw new Error(`Unable to resolve workspace path: ${target}`);
     current = parent;

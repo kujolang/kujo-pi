@@ -24,6 +24,8 @@ started = performance.now();
 for (let index = 0; index < 1_000; index += 1) workspacePath(workspace, `packages/p${index}/src/index.ts`);
 assert.ok(performance.now() - started < budgets.largeWorkspaceChecksMs);
 
+// Initialize Node's web streams before timing large-output handling.
+assert.equal(await boundedResponse(new Response("warmup")), "warmup");
 started = performance.now();
 assert.match(truncateOutput("x".repeat(5_000_000), 12_000), /output truncated/);
 const response = new Response("x".repeat(5_000_000));
