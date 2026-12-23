@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org/). Release dates use UTC.
 
-## 1.2.2 - Unreleased
+## 1.2.2 - 2026-12-23
 
 ### Changed
 
